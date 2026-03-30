@@ -1,0 +1,919 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>⬡ iNDECIMAL · RAG System v2</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500;600&family=IBM+Plex+Sans:wght@300;400;600&display=swap" rel="stylesheet"/>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --gold: #ffb000;
+    --gold-dim: rgba(255,176,0,0.15);
+    --gold-faint: rgba(255,176,0,0.04);
+    --bg: #0d0d0d;
+    --surface: #0f0f0f;
+    --surface2: #111;
+    --border: #1e1e1e;
+    --border2: #2a2a2a;
+    --text: #c8c8c8;
+    --text-dim: #888;
+    --text-muted: #555;
+    --text-dark: #333;
+    --mono: 'IBM Plex Mono', monospace;
+    --sans: 'IBM Plex Sans', sans-serif;
+  }
+
+  html, body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  body {
+    background-image:
+      linear-gradient(var(--gold-faint) 1px, transparent 1px),
+      linear-gradient(90deg, var(--gold-faint) 1px, transparent 1px);
+    background-size: 40px 40px;
+  }
+
+  .layout {
+    display: flex;
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  /* ── SIDEBAR ── */
+  .sidebar {
+    width: 220px;
+    min-width: 220px;
+    background: #0a0a0a;
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    padding: 1.5rem 1rem;
+    gap: 0.5rem;
+    overflow-y: auto;
+  }
+
+  .sidebar-title {
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    color: var(--gold);
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    margin-bottom: 0.5rem;
+  }
+
+  .sidebar-divider {
+    border: none;
+    border-top: 1px solid var(--border);
+    margin: 0.75rem 0;
+  }
+
+  .sidebar label {
+    font-family: var(--mono);
+    font-size: 0.6rem;
+    color: var(--text-muted);
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    display: block;
+    margin-bottom: 0.3rem;
+  }
+
+  .sidebar input[type="password"],
+  .sidebar input[type="text"] {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border2);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    padding: 0.4rem 0.5rem;
+    border-radius: 0;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+  .sidebar input:focus { border-color: var(--gold); }
+
+  .sidebar-meta {
+    font-family: var(--mono);
+    font-size: 0.6rem;
+    color: var(--border2);
+    line-height: 1.8;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 0.6rem 0.7rem;
+    margin: 0.5rem 0;
+  }
+  .sidebar-meta span { color: var(--text-muted); }
+
+  .btn-rebuild {
+    width: 100%;
+    background: transparent;
+    border: 1px solid var(--border2);
+    color: var(--gold);
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    letter-spacing: 0.1em;
+    padding: 0.45rem;
+    cursor: pointer;
+    text-transform: uppercase;
+    transition: border-color 0.15s;
+    margin-top: 0.25rem;
+  }
+  .btn-rebuild:hover { border-color: var(--gold); }
+
+  .topk-wrap {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.75rem;
+  }
+  .topk-val {
+    font-family: var(--mono);
+    font-size: 0.8rem;
+    color: var(--gold);
+    min-width: 1.2rem;
+    text-align: center;
+  }
+  input[type="range"] {
+    width: 100%;
+    accent-color: var(--gold);
+    cursor: pointer;
+  }
+
+  .sidebar-caption {
+    font-family: var(--mono);
+    font-size: 0.55rem;
+    color: var(--text-dark);
+    letter-spacing: 0.1em;
+    margin-top: auto;
+    padding-top: 1rem;
+  }
+
+  /* ── MAIN ── */
+  .main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    max-width: 900px;
+  }
+
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--gold);
+    padding: 1rem 1.5rem;
+    flex-shrink: 0;
+  }
+  .topbar-logo {
+    font-family: var(--mono);
+    font-size: 1.1rem;
+    font-weight: 600;
+    color: var(--gold);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+  .topbar-tag {
+    font-family: var(--mono);
+    font-size: 0.62rem;
+    color: var(--text-muted);
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+  }
+
+  .chat-area {
+    flex: 1;
+    overflow-y: auto;
+    padding: 1.5rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border2) var(--bg);
+  }
+  .chat-area::-webkit-scrollbar { width: 4px; }
+  .chat-area::-webkit-scrollbar-track { background: var(--bg); }
+  .chat-area::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+  .chat-area::-webkit-scrollbar-thumb:hover { background: var(--gold); }
+
+  /* ── EMPTY STATE ── */
+  .empty-state { margin-top: 1rem; }
+
+  .empty-label {
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    color: var(--text-dark);
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+    margin-bottom: 0.75rem;
+  }
+
+  .hint-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.6rem;
+    margin-bottom: 2rem;
+  }
+
+  .hint-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 0.75rem 1rem;
+    cursor: pointer;
+    border-radius: 2px;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .hint-card:hover { border-color: var(--gold); background: #141414; }
+
+  .hint-prefix {
+    font-family: var(--mono);
+    font-size: 0.58rem;
+    color: var(--gold);
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    margin-bottom: 0.25rem;
+  }
+  .hint-text {
+    font-family: var(--sans);
+    font-size: 0.8rem;
+    color: var(--text-dim);
+    line-height: 1.4;
+  }
+
+  .status-bar {
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    color: var(--text-dark);
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    margin-top: 1.5rem;
+  }
+  .status-bar .hl { color: var(--gold); }
+
+  /* ── MESSAGES ── */
+  .user-msg {
+    background: var(--surface2);
+    border: 1px solid var(--border2);
+    border-left: 3px solid var(--gold);
+    padding: 0.85rem 1.1rem;
+    margin-bottom: 1rem;
+    border-radius: 0 4px 4px 0;
+    animation: fadeIn 0.2s ease;
+  }
+  .user-label {
+    font-family: var(--mono);
+    font-size: 0.6rem;
+    color: var(--gold);
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    margin-bottom: 0.35rem;
+  }
+  .user-text {
+    font-family: var(--sans);
+    font-size: 0.92rem;
+    color: #e0e0e0;
+  }
+
+  .section-divider {
+    font-family: var(--mono);
+    font-size: 0.62rem;
+    color: var(--text-dark);
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+    border-top: 1px solid #1a1a1a;
+    padding-top: 0.5rem;
+    margin: 0.5rem 0 0.75rem;
+  }
+
+  .chunk-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 0.7rem;
+    margin-bottom: 1rem;
+  }
+
+  .chunk-card {
+    background: #0a0a0a;
+    border: 1px solid var(--border);
+    padding: 0.9rem;
+    border-radius: 2px;
+    position: relative;
+    animation: fadeIn 0.25s ease;
+  }
+  .chunk-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, var(--gold), transparent);
+  }
+  .chunk-rank {
+    font-family: var(--mono);
+    font-size: 0.6rem;
+    color: var(--gold);
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    margin-bottom: 0.25rem;
+  }
+  .chunk-meta {
+    font-family: var(--mono);
+    font-size: 0.58rem;
+    color: var(--text-dark);
+    margin-bottom: 0.5rem;
+  }
+  .chunk-text {
+    font-family: var(--sans);
+    font-size: 0.8rem;
+    color: var(--text-dim);
+    line-height: 1.55;
+  }
+  .score-bar-wrap {
+    margin-top: 0.6rem;
+    background: #1a1a1a;
+    height: 3px;
+    border-radius: 2px;
+    overflow: hidden;
+  }
+  .score-bar-fill {
+    height: 100%;
+    background: var(--gold);
+    border-radius: 2px;
+    transition: width 0.4s ease;
+  }
+
+  .answer-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-top: 2px solid var(--gold);
+    padding: 1.2rem 1.4rem;
+    margin-bottom: 1.5rem;
+    border-radius: 0 0 4px 4px;
+    animation: fadeIn 0.3s ease;
+  }
+  .answer-label {
+    font-family: var(--mono);
+    font-size: 0.6rem;
+    color: var(--gold);
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    margin-bottom: 0.6rem;
+  }
+  .answer-text {
+    font-family: var(--sans);
+    font-size: 0.93rem;
+    color: var(--text);
+    line-height: 1.7;
+    white-space: pre-wrap;
+  }
+
+  /* ── THINKING ── */
+  .thinking-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-top: 2px solid #333;
+    padding: 1rem 1.4rem;
+    margin-bottom: 1rem;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    animation: fadeIn 0.2s ease;
+  }
+  .thinking-dots {
+    display: flex;
+    gap: 4px;
+  }
+  .thinking-dots span {
+    width: 5px;
+    height: 5px;
+    background: var(--gold);
+    border-radius: 50%;
+    animation: blink 1.2s infinite;
+  }
+  .thinking-dots span:nth-child(2) { animation-delay: 0.2s; }
+  .thinking-dots span:nth-child(3) { animation-delay: 0.4s; }
+
+  .thinking-label {
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    color: var(--text-muted);
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+  }
+
+  /* ── INPUT ── */
+  .input-bar {
+    border-top: 1px solid var(--border);
+    padding: 1rem 1.5rem;
+    display: flex;
+    gap: 0.75rem;
+    flex-shrink: 0;
+  }
+  .chat-input {
+    flex: 1;
+    background: var(--surface2);
+    border: 1px solid var(--border2);
+    color: #e0e0e0;
+    font-family: var(--mono);
+    font-size: 0.88rem;
+    padding: 0.65rem 0.9rem;
+    border-radius: 0;
+    outline: none;
+    transition: border-color 0.15s;
+    resize: none;
+    height: 2.6rem;
+    min-height: 2.6rem;
+  }
+  .chat-input:focus { border-color: var(--gold); }
+  .chat-input::placeholder { color: var(--text-dark); }
+
+  .send-btn {
+    background: var(--gold);
+    border: none;
+    color: #000;
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    padding: 0 1.2rem;
+    cursor: pointer;
+    text-transform: uppercase;
+    transition: opacity 0.15s;
+    border-radius: 0;
+  }
+  .send-btn:hover { opacity: 0.85; }
+  .send-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(6px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes blink {
+    0%, 80%, 100% { opacity: 0.2; transform: scale(0.8); }
+    40%           { opacity: 1;   transform: scale(1); }
+  }
+
+  /* ── ERROR ── */
+  .error-card {
+    background: #110a0a;
+    border: 1px solid #3a1a1a;
+    border-left: 3px solid #cc3333;
+    padding: 0.75rem 1rem;
+    margin-bottom: 1rem;
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    color: #cc6666;
+    animation: fadeIn 0.2s ease;
+  }
+
+  @media (max-width: 700px) {
+    .sidebar { display: none; }
+    .hint-grid { grid-template-columns: 1fr 1fr; }
+    .topbar-tag { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="layout">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="sidebar-title">⬡ Config</div>
+    <hr class="sidebar-divider"/>
+
+    <label>Anthropic API Key</label>
+    <input type="password" id="apiKey" placeholder="sk-ant-…"/>
+
+    <hr class="sidebar-divider"/>
+
+    <label>Retrieve Top-K</label>
+    <div class="topk-wrap">
+      <input type="range" id="topkSlider" min="1" max="6" value="3" oninput="document.getElementById('topkVal').textContent=this.value"/>
+      <span class="topk-val" id="topkVal">3</span>
+    </div>
+
+    <hr class="sidebar-divider"/>
+    <div class="sidebar-meta">
+      MODEL   <span>claude-sonnet-4</span><br/>
+      EMBED   <span>keyword-sim</span><br/>
+      DOCS    <span>3 indexed</span><br/>
+      CHUNK   <span>500 / 100 overlap</span>
+    </div>
+    <hr class="sidebar-divider"/>
+    <button class="btn-rebuild" onclick="clearChat()">↺ CLEAR CHAT</button>
+    <hr class="sidebar-divider"/>
+    <div class="sidebar-caption">iNDECIMAL RAG v2 · 2025</div>
+  </aside>
+
+  <!-- MAIN -->
+  <main class="main">
+    <div class="topbar">
+      <div class="topbar-logo">⬡ iNDECIMAL</div>
+      <div class="topbar-tag">Construction Intelligence · RAG System v2</div>
+    </div>
+
+    <div class="chat-area" id="chatArea">
+      <!-- Empty state -->
+      <div class="empty-state" id="emptyState">
+        <div class="empty-label">▸ Suggested queries</div>
+        <div class="hint-grid" id="hintGrid"></div>
+        <div class="status-bar">
+          sys: <span class="hl">online</span> ·
+          docs: <span class="hl">3 indexed</span> ·
+          model: <span class="hl">claude-sonnet-4</span> ·
+          top-k: <span class="hl" id="statusTopk">3</span>
+        </div>
+      </div>
+      <div id="messages"></div>
+    </div>
+
+    <div class="input-bar">
+      <textarea class="chat-input" id="chatInput" placeholder="enter query …" rows="1"
+        onkeydown="handleKey(event)"></textarea>
+      <button class="send-btn" id="sendBtn" onclick="handleSend()">Send ▸</button>
+    </div>
+  </main>
+</div>
+
+<script>
+// ── KNOWLEDGE BASE ──────────────────────────────────────────────────────────
+const KNOWLEDGE_BASE = `
+# INDECIMAL — Company Overview & Customer Journey
+
+## One-line Summary
+Indecimal provides end-to-end home construction support with transparent pricing, quality assurance, and structured project tracking from inquiry to handover.
+
+## What Indecimal Promises
+- Builds "confidence" through commitment, not just contracts
+- Clarity and trust across the construction and ownership journey
+
+## Operating Principles
+1. Smooth Construction Experience — Step-by-step support throughout the project
+2. Best and Competitive Pricing — Fair pricing with no hidden charges
+3. Quality Assurance (445+ checks) — Strict quality control at every construction stage
+4. Stage-Based Contractor Payments — Payments released only after verified completion
+5. Transparent and Live Tracking — Clear agreements and real-time online project monitoring
+
+## Customer Journey
+1) Raise a request — Customer shares plot details and vision
+2) Meet our experts — Consultation with architects and construction specialists
+3) Get home financing — Guidance through documentation to disbursal
+4) Design your custom home — Collaborative architectural design
+5) Receive plans — Detailed design + cost plans with transparent pricing
+6) Book with us — Milestone-based payments and clear timelines
+7) Real-time construction progress — Stage-by-stage tracking with live photo updates
+8) Interior — Optional interiors journey: concept-to-completion customization
+9) Move in to your dream home — Handover with maintenance and structural warranty
+10) Maintenance — Post-handover maintenance support
+
+## Differentiators
+- Warranty & post-delivery support
+- 100% transparent pricing and process
+- Fixed project timelines with penalties for delays
+- Branded materials and on-site quality checks
+- Real-time project tracking dashboard
+
+---
+
+# INDECIMAL — Package Comparison & Specifications
+
+## Package Pricing (Per Sqft incl. GST)
+- Essential: ₹1,851/sqft
+- Premier (Most Popular): ₹1,995/sqft
+- Infinia: ₹2,250/sqft
+- Pinnacle: ₹2,450/sqft
+
+## Steel (Fe 550 / Fe 550D)
+- Essential: Sunvik, Kamadhenu or equivalent up to ₹68,000/MT
+- Premier: JSW or Jindal Neo up to ₹74,000/MT
+- Infinia: JSW or Jindal Panther up to ₹75,000/MT
+- Pinnacle: TATA or equivalent up to ₹80,000/MT
+
+## Cement (43 grade surface & 53 grade core)
+- Essential: Dalmia, Bharthi or equivalent up to ₹370/bag
+- Premier: Dalmia, Bharthi or equivalent up to ₹370/bag
+- Infinia: Birla Super, Ramco or equivalent up to ₹390/bag
+- Pinnacle: ACC, Ultratech, Ramco or equivalent up to ₹400/bag
+
+## RCC Mix: M20 or M25 | Ceiling Height: 10 ft floor-to-floor
+
+## Kitchen Wallet Allowances
+### Ceramic Wall Dado
+- Essential: up to ₹40/sqft | Premier: up to ₹60/sqft | Infinia: up to ₹80/sqft | Pinnacle: up to ₹90/sqft
+### Sink (Futura or equivalent)
+- Essential: up to ₹4,000 (single bowl) | Premier: up to ₹7,000 | Infinia: up to ₹9,000 (with drain board) | Pinnacle: up to ₹10,000 (with drain board)
+### Sink Faucet
+- Essential/Premier: Parryware/Hindware up to ₹2,000–₹2,500 | Infinia/Pinnacle: Jaquar/Essco up to ₹3,500–₹4,000
+
+## Bathroom Wallet Allowances
+### Sanitary & CP Fittings (per 1000 sqft)
+- Essential: up to ₹32,000 (Cera, Hindware) | Premier: up to ₹50,000 (Parryware) | Infinia: up to ₹70,000 (Jaquar/Essco) | Pinnacle: up to ₹80,000 (Kohler)
+
+## Doors & Windows
+### Main Door (includes fittings & labour)
+- Essential: Panelled door up to ₹20,000 | Premier: Teak door up to ₹30,000 | Infinia: Teak up to ₹40,000 | Pinnacle: Teak up to ₹50,000
+### Windows (3-track with mosquito mesh)
+- Essential: Aluminium/UPVC up to ₹440/sqft | Premier: UPVC up to ₹500/sqft | Infinia: up to ₹600/sqft | Pinnacle: up to ₹700/sqft
+
+## Painting
+### Interior (2-coat JK Putty + 1-coat Primer + 2-coat Emulsion)
+- Essential: Asian Paints Tractor Emulsion | Premier: Tractor Emulsion Advanced | Infinia: Tractor Emulsion Shyne | Pinnacle: Asian Paints Royale Emulsion
+### Exterior (1-coat Primer + 2-coat Exterior Emulsion)
+- Essential: Asian Paints Ace | Premier: Ace Shyne | Infinia: Apex Emulsion | Pinnacle: Apex Ultima
+
+## Flooring (Indicative Wallets)
+### Living & Dining
+- Essential: up to ₹50/sqft | Premier: up to ₹100/sqft | Infinia: up to ₹140/sqft | Pinnacle: up to ₹170/sqft
+### Rooms & Kitchen
+- Essential: up to ₹50/sqft | Premier: up to ₹80/sqft | Infinia: up to ₹110/sqft | Pinnacle: up to ₹140/sqft
+
+---
+
+# INDECIMAL — Customer Protection & Quality Guarantees
+
+## Payment Safety — Escrow-Based Model
+- Customer payments go to an escrow account
+- A project manager verifies stage completion
+- Funds disbursed to construction partner after verification
+- Purpose: reduce financial risk, improve transparency and trust
+
+## Delay Management — Zero-Tolerance Policy
+- Integrated project management system
+- Daily tracking of projects
+- Instant flagging of deviations
+- Automated task assignment
+- Penalisation for delays
+
+## Quality Assurance — 445+ Critical Checkpoints
+- 445+ checkpoints across the construction lifecycle
+- Each phase scored and audited for: structural integrity, safety compliance, execution accuracy
+- Progress and quality metrics accessible via customer dashboard
+
+## Maintenance Program — Zero Cost (Post-Handover)
+Coverage areas:
+- Plumbing, electrical
+- Wardrobe, masonry, modular kitchen
+- CP fittings, crack filling, tile support
+- Roofing, painting
+- External window & door maintenance
+
+## Financing Support
+- Dedicated relationship manager
+- Minimal documentation
+- Confirmation within ~7 days, disbursal in ~30 days (T&C / eligibility dependent)
+
+## Dedicated Team Roles
+- Expert advisor / liaisoning
+- Relationship manager & architect
+- Project manager & site engineer
+- Interiors support
+- Maintenance support
+
+## Partner Onboarding (Quality Gatekeeping)
+1) Ongoing and completed project verification
+2) Background and financial verification
+3) Agreement signing for SOP compliance
+4) Onboarding across Bangalore for build quality
+`;
+
+// ── HINTS ──────────────────────────────────────────────────────────────────
+const HINTS = [
+  "What packages does Indecimal offer?",
+  "How does the escrow payment model work?",
+  "What is the price of the Premier package?",
+  "How many quality checkpoints are there?",
+  "What does the maintenance program cover?",
+  "What steel brands are used in Pinnacle?",
+];
+
+// ── SIMPLE KEYWORD-BASED CHUNK RETRIEVAL ───────────────────────────────────
+function chunkText(text, size = 500, overlap = 100) {
+  const paragraphs = text.split(/\n\n+/);
+  const chunks = [];
+  let current = '';
+  for (const para of paragraphs) {
+    if ((current + para).length > size && current.length > overlap) {
+      chunks.push(current.trim());
+      current = current.slice(-overlap) + '\n\n' + para;
+    } else {
+      current += (current ? '\n\n' : '') + para;
+    }
+  }
+  if (current.trim()) chunks.push(current.trim());
+  return chunks;
+}
+
+function scoreChunk(chunk, query) {
+  const qWords = query.toLowerCase().split(/\s+/).filter(w => w.length > 2);
+  const chunkLow = chunk.toLowerCase();
+  let score = 0;
+  for (const w of qWords) {
+    const count = (chunkLow.match(new RegExp(w, 'g')) || []).length;
+    score += count;
+  }
+  return score / (qWords.length || 1);
+}
+
+function retrieveChunks(query, topK = 3) {
+  const allChunks = chunkText(KNOWLEDGE_BASE);
+  const scored = allChunks
+    .map((text, i) => ({ text, score: scoreChunk(text, query), source: `doc${Math.floor(i/4)+1}.md` }))
+    .filter(c => c.score > 0)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, topK);
+  
+  // Normalise scores to 0–1
+  const max = scored[0]?.score || 1;
+  return scored.map((c, i) => ({ ...c, score: Math.min(c.score / max, 1), rank: i + 1 }));
+}
+
+// ── STATE ──────────────────────────────────────────────────────────────────
+let isLoading = false;
+
+// ── INIT ───────────────────────────────────────────────────────────────────
+function init() {
+  const hintGrid = document.getElementById('hintGrid');
+  HINTS.forEach(hint => {
+    const card = document.createElement('div');
+    card.className = 'hint-card';
+    card.innerHTML = `<div class="hint-prefix">▸ try</div><div class="hint-text">${hint}</div>`;
+    card.onclick = () => submitQuery(hint);
+    hintGrid.appendChild(card);
+  });
+
+  document.getElementById('topkSlider').addEventListener('input', function() {
+    document.getElementById('statusTopk').textContent = this.value;
+  });
+
+  // Load saved API key
+  const saved = localStorage.getItem('indecimal_api_key');
+  if (saved) document.getElementById('apiKey').value = saved;
+}
+
+// ── RENDER HELPERS ─────────────────────────────────────────────────────────
+function renderUserMsg(text) {
+  const div = document.createElement('div');
+  div.className = 'user-msg';
+  div.innerHTML = `<div class="user-label">▸ query</div><div class="user-text">${escHtml(text)}</div>`;
+  return div;
+}
+
+function renderChunks(chunks) {
+  const wrap = document.createElement('div');
+  const label = document.createElement('div');
+  label.className = 'section-divider';
+  label.textContent = '▸ retrieved context';
+  wrap.appendChild(label);
+  const grid = document.createElement('div');
+  grid.className = 'chunk-grid';
+  chunks.forEach(c => {
+    const pct = Math.round(c.score * 100);
+    const card = document.createElement('div');
+    card.className = 'chunk-card';
+    card.innerHTML = `
+      <div class="chunk-rank">#${c.rank} retrieved</div>
+      <div class="chunk-meta">src: ${c.source} · sim: ${c.score.toFixed(3)}</div>
+      <div class="chunk-text">${escHtml(c.text.slice(0, 300))}${c.text.length > 300 ? '…' : ''}</div>
+      <div class="score-bar-wrap"><div class="score-bar-fill" style="width:${pct}%"></div></div>`;
+    grid.appendChild(card);
+  });
+  wrap.appendChild(grid);
+  return wrap;
+}
+
+function renderAnswer(text) {
+  const card = document.createElement('div');
+  card.className = 'answer-card';
+  card.innerHTML = `<div class="answer-label">▸ generated answer</div><div class="answer-text">${escHtml(text)}</div>`;
+  return card;
+}
+
+function renderError(text) {
+  const card = document.createElement('div');
+  card.className = 'error-card';
+  card.textContent = '⚠ ' + text;
+  return card;
+}
+
+function renderThinking() {
+  const card = document.createElement('div');
+  card.className = 'thinking-card';
+  card.id = 'thinkingCard';
+  card.innerHTML = `
+    <div class="thinking-dots"><span></span><span></span><span></span></div>
+    <div class="thinking-label">searching &amp; generating …</div>`;
+  return card;
+}
+
+function escHtml(str) {
+  return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ── SEND ───────────────────────────────────────────────────────────────────
+function handleKey(e) {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend(); }
+}
+
+function handleSend() {
+  const input = document.getElementById('chatInput');
+  const query = input.value.trim();
+  if (!query || isLoading) return;
+  input.value = '';
+  submitQuery(query);
+}
+
+async function submitQuery(query) {
+  if (isLoading) return;
+
+  // Hide empty state
+  document.getElementById('emptyState').style.display = 'none';
+
+  const messages = document.getElementById('messages');
+  const topK = parseInt(document.getElementById('topkSlider').value);
+  const apiKey = document.getElementById('apiKey').value.trim();
+
+  if (apiKey) localStorage.setItem('indecimal_api_key', apiKey);
+
+  // Append user message
+  messages.appendChild(renderUserMsg(query));
+
+  // Show thinking
+  isLoading = true;
+  document.getElementById('sendBtn').disabled = true;
+  const thinkingEl = renderThinking();
+  messages.appendChild(thinkingEl);
+  scrollBottom();
+
+  // Retrieve chunks
+  const chunks = retrieveChunks(query, topK);
+
+  try {
+    let answer;
+    if (!apiKey) {
+      answer = '⚠️ No API key provided.\nEnter your Anthropic API key in the sidebar to enable AI answers.\n\nRetrieved context is shown above for reference.';
+    } else {
+      const context = chunks.map(c => `[${c.rank}] (source: ${c.source})\n${c.text}`).join('\n\n');
+      const systemPrompt = `You are a knowledgeable assistant for Indecimal, a home construction marketplace in India. Answer ONLY using the context provided. If the answer is absent from the context, say: "This information is not available in the provided documents." Be concise and helpful.`;
+      const userPrompt = `Context:\n${context}\n\nQuestion: ${query}\n\nAnswer strictly from the context above:`;
+
+      const resp = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-api-key': apiKey,
+          'anthropic-version': '2023-06-01',
+          'anthropic-dangerous-direct-browser-access': 'true',
+        },
+        body: JSON.stringify({
+          model: 'claude-sonnet-4-20250514',
+          max_tokens: 600,
+          system: systemPrompt,
+          messages: [{ role: 'user', content: userPrompt }],
+        }),
+      });
+
+      if (!resp.ok) {
+        const err = await resp.json().catch(() => ({}));
+        throw new Error(err?.error?.message || `HTTP ${resp.status}`);
+      }
+      const data = await resp.json();
+      answer = data.content?.map(b => b.text || '').join('') || 'No response.';
+    }
+
+    // Remove thinking, render results
+    thinkingEl.remove();
+    if (chunks.length > 0) messages.appendChild(renderChunks(chunks));
+    messages.appendChild(renderAnswer(answer));
+
+  } catch (err) {
+    thinkingEl.remove();
+    if (chunks.length > 0) messages.appendChild(renderChunks(chunks));
+    messages.appendChild(renderError(err.message));
+  }
+
+  isLoading = false;
+  document.getElementById('sendBtn').disabled = false;
+  scrollBottom();
+}
+
+function scrollBottom() {
+  const area = document.getElementById('chatArea');
+  setTimeout(() => area.scrollTop = area.scrollHeight, 50);
+}
+
+function clearChat() {
+  document.getElementById('messages').innerHTML = '';
+  document.getElementById('emptyState').style.display = '';
+}
+
+init();
+</script>
+</body>
+</html>
